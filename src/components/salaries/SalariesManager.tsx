@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
+import { showToast } from "@/components/ui/toast";
 
 interface Salary {
   id?: number;
@@ -61,18 +62,23 @@ export default function SalariesManager({
     setSaving(true);
     // Prepare payload - send only non-empty person rows
     const payload = {
-      salaries: salaries.filter(s => s.person.trim() !== "").map(s => ({ person: s.person.trim(), amount: Number(s.amount) })),
+      salaries: salaries.filter(s => s.person.trim() !== "").map(s => ({ id: s.id, person: s.person.trim(), amount: Number(s.amount) })),
       month,
       year,
     };
 
-    await fetch(`/api/salaries`, {
+    const res = await fetch(`/api/salaries`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
 
     setSaving(false);
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      showToast(data.error || "Erro ao salvar rendas");
+      return;
+    }
     await fetchData();
     if (onSave) onSave();
   }

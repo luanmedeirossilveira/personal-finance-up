@@ -75,3 +75,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Erro ao salvar limite" }, { status: 500 });
   }
 }
+
+// Remove o limite: a categoria deixa de contar no saldo projetado.
+export async function DELETE(req: NextRequest) {
+  const user = await getSession();
+  if (!user) return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+  const id = Number(req.nextUrl.searchParams.get("id"));
+  if (!id) return NextResponse.json({ error: "id é obrigatório" }, { status: 400 });
+  await db
+    .delete(schema.categoryBudgets)
+    .where(and(eq(schema.categoryBudgets.id, id), eq(schema.categoryBudgets.userId, user.id)));
+  return NextResponse.json({ success: true });
+}

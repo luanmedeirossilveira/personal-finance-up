@@ -5,7 +5,7 @@ import { useEffect, useState, useCallback } from "react";
 import { Settings2, AlertTriangle, TrendingUp, ChevronDown } from "lucide-react";
 import { BILL_CATEGORIES } from "@/lib/db/schema";
 import { CATEGORY_CONFIG, type SpendingCategory } from "@/lib/categories";
-import { budgetStatus, type BudgetStatus } from "@/lib/category-budget-shared";
+import { budgetStatus, planBudgetSave, type BudgetStatus } from "@/lib/category-budget-shared";
 import { formatDateBR } from "@/lib/month";
 import type { MonthSpending, SpendingLine } from "@/lib/month-spending";
 
@@ -94,18 +94,18 @@ export default function CategoryBudgets({ month, year, refreshKey, defaultExpand
 
   async function saveAll() {
     setSaving(true);
-    const promises = BILL_CATEGORIES.map(async (cat) => {
-      const raw = editValues[cat]?.replace(",", ".").trim();
-      if (!raw) return; // sem valor = sem limite
-      const amount = Number.parseFloat(raw);
-      if (Number.isNaN(amount) || amount <= 0) return;
-      await fetch("/api/category-budgets", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ category: cat, amount, month, year }),
-      });
-    });
-    await Promise.all(promises);
+    const values = Object.fromEntries(BILL_CATEGORIES.map((cat) => [cat, editValues[cat]]));
+    const { upserts, removals } = planBudgetSave(values, budgets);
+    await Promise.all([
+      ...upserts.map(({ category, amount }) =>
+        fetch("/api/category-budgets", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ category, amount, month, year }),
+        }),
+      ),
+      ...removals.map((id) => fetch(`/api/category-budgets?id=${id}`, { method: "DELETE" })),
+    ]);
     await fetchBudgets();
     onBudgetsChange?.();
     setSaving(false);

@@ -51,3 +51,25 @@ export function remainingInBudgets(
 }
 
 export const projectBalance = (balance: number, remaining: number) => balance - remaining;
+
+// Salvar os limites do formulário: campo vazio (ou 0) remove o limite que existia, senão ele
+// continuaria contando no saldo projetado. Valor inválido ou negativo mantém o que está salvo.
+export function planBudgetSave(
+  values: Record<string, string | undefined>,
+  budgets: { id: number; category: string; amount: number }[],
+): { upserts: { category: string; amount: number }[]; removals: number[] } {
+  const upserts: { category: string; amount: number }[] = [];
+  const removals: number[] = [];
+  for (const [category, value] of Object.entries(values)) {
+    const existing = budgets.find((b) => b.category === category);
+    const raw = value?.replace(",", ".").trim() ?? "";
+    const amount = raw ? Number.parseFloat(raw) : 0;
+    if (Number.isNaN(amount) || amount < 0) continue;
+    if (amount === 0) {
+      if (existing) removals.push(existing.id);
+    } else if (!existing || Math.abs(existing.amount - amount) > CENT) {
+      upserts.push({ category, amount });
+    }
+  }
+  return { upserts, removals };
+}

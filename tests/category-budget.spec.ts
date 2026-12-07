@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   type ProjectionLine,
   budgetStatus,
+  planBudgetSave,
   projectBalance,
   remainingInBudgets,
 } from '../src/lib/category-budget-shared';
@@ -79,5 +80,35 @@ describe('limites: saldo projetado', () => {
   it('projetado é o previsto menos o que falta', () => {
     expect(projectBalance(1500, 900)).toBe(600);
     expect(projectBalance(200, 500)).toBe(-300);
+  });
+});
+
+describe('limites: salvar o formulário', () => {
+  const saved = [
+    { id: 1, category: 'lazer', amount: 300 },
+    { id: 2, category: 'mercado', amount: 800 },
+  ];
+
+  it('campo vazio ou zero remove o limite que existia', () => {
+    expect(planBudgetSave({ lazer: '', mercado: '0' }, saved)).toEqual({ upserts: [], removals: [1, 2] });
+    expect(planBudgetSave({ lazer: '   ', mercado: undefined }, saved).removals).toEqual([1, 2]);
+  });
+
+  it('campo vazio sem limite salvo não faz nada', () => {
+    expect(planBudgetSave({ saúde: '' }, saved)).toEqual({ upserts: [], removals: [] });
+  });
+
+  it('salva limite novo ou alterado, aceitando vírgula, e ignora o que não mudou', () => {
+    expect(planBudgetSave({ lazer: '300', mercado: '650,50', saúde: '200' }, saved)).toEqual({
+      upserts: [
+        { category: 'mercado', amount: 650.5 },
+        { category: 'saúde', amount: 200 },
+      ],
+      removals: [],
+    });
+  });
+
+  it('valor inválido ou negativo mantém o limite salvo', () => {
+    expect(planBudgetSave({ lazer: 'abc', mercado: '-50' }, saved)).toEqual({ upserts: [], removals: [] });
   });
 });
